@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shoe Triage — 1,199 Pairs</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --border: #e2e5ea;
+      --text: #16181d;
+      --muted: #646b75;
+      --reject: #dc2626;
+      --reject-bg: #fef2f2;
+      --daily: #2563eb;
+      --daily-bg: #eff6ff;
+      --weekend: #16a34a;
+      --weekend-bg: #f0fdf4;
+      --accent: #111827;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .pill {
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .pill.daily { color: var(--daily); border-color: #bfdbfe; background: var(--daily-bg); }
+    .pill.daily.active { background: var(--daily); color: #fff; }
+    .pill.weekend { color: var(--weekend); border-color: #bbf7d0; background: var(--weekend-bg); }
+    .pill.weekend.active { background: var(--weekend); color: #fff; }
+    .pill.reject { color: var(--reject); border-color: #fecaca; background: var(--reject-bg); }
+    .pill.reject.active { background: var(--reject); color: #fff; }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    select, input[type="search"], button {
+      font: inherit;
+      font-size: 13px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+
+    button { cursor: pointer; font-weight: 600; }
+    button:hover { background: var(--bg); }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    button.primary:hover { opacity: 0.9; }
+
+    .save-status { font-size: 12px; color: var(--muted); }
+
+    main {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .focus-wrap {
+      max-width: 520px;
+      margin: 6px auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.04);
+      text-align: center;
+    }
+
+    .focus-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .focus-img {
+      width: 100%;
+      max-width: 360px;
+      height: auto;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+
+    .focus-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .btn-action {
+      padding: 12px 8px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      border: 2px solid var(--border);
+      transition: transform 0.08s ease;
+    }
+    .btn-action:active { transform: scale(0.97); }
+    .btn-reject { color: var(--reject); border-color: #fecaca; background: var(--reject-bg); }
+    .btn-reject.selected { background: var(--reject); color: #fff; border-color: var(--reject); }
+    .btn-daily { color: var(--daily); border-color: #bfdbfe; background: var(--daily-bg); }
+    .btn-daily.selected { background: var(--daily); color: #fff; border-color: var(--daily); }
+    .btn-weekend { color: var(--weekend); border-color: #bbf7d0; background: var(--weekend-bg); }
+    .btn-weekend.selected { background: var(--weekend); color: #fff; border-color: var(--weekend); }
+
+    .focus-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      gap: 8px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      content-visibility: auto;
+      contain-intrinsic-size: 220px 420px;
+    }
+    .card.status-reject { border-color: #fca5a5; opacity: 0.65; }
+    .card.status-daily { border-color: var(--daily); }
+    .card.status-weekend { border-color: var(--weekend); }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .card img {
+      width: 100%;
+      aspect-ratio: 450 / 740;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .card-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .card-actions button {
+      padding: 6px 4px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      background: var(--bg);
+      font-size: 11px;
+      font-family: monospace;
+    }
+
+    .empty {
+      text-align: center;
+      padding: 60px 20px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="stats" id="statsBar"></div>
+    <div class="controls">
+      <select id="brandFilter"><option value="">All Brands</option></select>
+      <select id="pageFilter"><option value="">All Pages (1–24)</option></select>
+      <select id="priceFilter">
+        <option value="">All Prices</option>
+        <option value="0-3500">Under ₹3,500</option>
+        <option value="3500-5500">₹3,500 – ₹5,500</option>
+        <option value="5500-99999">₹5,500+</option>
+      </select>
+      <input type="search" id="searchInput" placeholder="Search title..." />
+      <button id="modeToggle" class="primary">Grid View</button>
+      <button id="exportCsvBtn">Export CSV</button>
+      <button id="exportJsonBtn">Export JSON</button>
+      <button id="importJsonBtn">Import JSON</button>
+      <input type="file" id="importFile" accept=".json" hidden />
+      <span class="save-status" id="saveStatus">Loading...</span>
+    </div>
+  </header>
+
+  <main id="app"></main>
+
+  <script>
+    const LS_KEY = "shoe_triage_decisions_v1";
+    let products = [];
+    let decisions = {};
+    let hasServerApi = false;
+    let mode = "focus";
+    let statusFilter = "unmarked";
+    let focusIndex = 0;
+
+    const app = document.getElementById("app");
+    const statsBar = document.getElementById("statsBar");
+    const brandFilter = document.getElementById("brandFilter");
+    const pageFilter = document.getElementById("pageFilter");
+    const priceFilter = document.getElementById("priceFilter");
+    const searchInput = document.getElementById("searchInput");
+    const modeToggle = document.getElementById("modeToggle");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const exportJsonBtn = document.getElementById("exportJsonBtn");
+    const importJsonBtn = document.getElementById("importJsonBtn");
+    const importFile = document.getElementById("importFile");
+    const saveStatus = document.getElementById("saveStatus");
+
+    function loadLocal() {
+      try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}"); }
+      catch { return {}; }
+    }
+
+    function saveLocal() {
+      try { localStorage.setItem(LS_KEY, JSON.stringify(decisions)); } catch {}
+    }
+
+    async function init() {
+      const prodRes = await fetch("./products.json");
+      products = await prodRes.json();
+
+      // Check if local server API is available
+      try {
+        const decRes = await fetch("./api/decisions");
+        if (decRes.ok && decRes.headers.get("content-type")?.includes("application/json")) {
+          decisions = await decRes.json();
+          hasServerApi = true;
+          saveLocal();
+        } else {
+          decisions = loadLocal();
+        }
+      } catch {
+        decisions = loadLocal();
+      }
+
+      const brands = [...new Set(products.map(p => p.brand))].sort();
+      brands.forEach(b => {
+        const opt = document.createElement("option");
+        opt.value = b;
+        opt.textContent = b;
+        brandFilter.appendChild(opt);
+      });
+      for (let p = 1; p <= 24; p++) {
+        const opt = document.createElement("option");
+        opt.value = String(p);
+        opt.textContent = `Page ${p}`;
+        pageFilter.appendChild(opt);
+      }
+
+      saveStatus.textContent = hasServerApi ? "Synced to Mac" : "Saved on device";
+      render();
+
+      if (hasServerApi) {
+        async function syncDecisions() {
+          try {
+            const res = await fetch("./api/decisions");
+            if (!res.ok) return;
+            const fresh = await res.json();
+            if (JSON.stringify(fresh) !== JSON.stringify(decisions)) {
+              decisions = fresh;
+              saveLocal();
+              render();
+            }
+          } catch {}
+        }
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible") syncDecisions();
+        });
+        setInterval(syncDecisions, 5000);
+      }
+    }
+
+    function getFiltered() {
+      const b = brandFilter.value;
+      const pg = pageFilter.value;
+      const pr = priceFilter.value;
+      const q = searchInput.value.trim().toLowerCase();
+
+      return products.filter(p => {
+        const dec = decisions[String(p.global_index)]?.decision || "";
+        if (statusFilter === "unmarked" && dec !== "") return false;
+        if (statusFilter !== "all" && statusFilter !== "unmarked" && dec !== statusFilter) return false;
+        if (b && p.brand !== b) return false;
+        if (pg && String(p.page) !== pg) return false;
+        if (pr) {
+          const [min, max] = pr.split("-").map(Number);
+          if (p.price < min || p.price > max) return false;
+        }
+        if (q && !(`${p.brand} ${p.title}`.toLowerCase().includes(q))) return false;
+        return true;
+      });
+    }
+
+    async function setDecision(globalIndex, decision) {
+      const key = String(globalIndex);
+      const current = decisions[key]?.decision;
+      const next = current === decision ? null : decision;
+      const updated_at = new Date().toISOString();
+
+      if (next) {
+        decisions[key] = { decision: next, updated_at };
+      } else {
+        delete decisions[key];
+      }
+
+      saveLocal();
+      render();
+
+      if (hasServerApi) {
+        saveStatus.textContent = "Saving...";
+        try {
+          await fetch("./api/decisions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ global_index: globalIndex, decision: next, updated_at })
+          });
+          saveStatus.textContent = "Synced to Mac";
+        } catch {
+          saveStatus.textContent = "Saved locally";
+        }
+      } else {
+        saveStatus.textContent = "Saved on device";
+      }
+    }
+
+    function renderStats() {
+      const counts = { all: products.length, unmarked: 0, daily: 0, weekend: 0, reject: 0 };
+      for (const p of products) {
+        const d = decisions[String(p.global_index)]?.decision;
+        if (!d) counts.unmarked++;
+        else counts[d]++;
+      }
+      const items = [
+        { key: "unmarked", label: `Unmarked: ${counts.unmarked}`, cls: "" },
+        { key: "daily", label: `Daily: ${counts.daily}`, cls: "daily" },
+        { key: "weekend", label: `Weekend: ${counts.weekend}`, cls: "weekend" },
+        { key: "reject", label: `Rejected: ${counts.reject}`, cls: "reject" },
+        { key: "all", label: `All: ${counts.all}`, cls: "" }
+      ];
+      statsBar.innerHTML = items.map(it =>
+        `<span class="pill ${it.cls} ${statusFilter === it.key ? "active" : ""}" data-status="${it.key}">${it.label}</span>`
+      ).join("");
+      statsBar.querySelectorAll(".pill").forEach(el => {
+        el.onclick = () => {
+          statusFilter = el.dataset.status;
+          focusIndex = 0;
+          render();
+        };
+      });
+    }
+
+    function render() {
+      renderStats();
+      const list = getFiltered();
+      modeToggle.textContent = mode === "focus" ? "Grid View" : "Focus View";
+
+      if (list.length === 0) {
+        app.innerHTML = `<div class="empty"><h2>No shoes match this filter</h2><p>Try switching to <b>All</b> or clearing a filter.</p></div>`;
+        return;
+      }
+
+      if (mode === "focus") {
+        if (focusIndex >= list.length) focusIndex = list.length - 1;
+        if (focusIndex < 0) focusIndex = 0;
+        const p = list[focusIndex];
+        const dec = decisions[String(p.global_index)]?.decision || "";
+        app.innerHTML = `
+          <div class="focus-wrap">
+            <div class="focus-meta">
+              <span>#${p.global_index} &middot; Page ${p.page} (R${p.row} C${p.col})</span>
+              <span>${focusIndex + 1} of ${list.length}</span>
+            </div>
+            <img class="focus-img" src="./${p.card_file}" alt="${p.brand} ${p.title}" />
+            <div class="focus-actions">
+              <button class="btn-action btn-reject ${dec === "reject" ? "selected" : ""}" data-act="reject">Reject <span class="kbd">1</span></button>
+              <button class="btn-action btn-daily ${dec === "daily" ? "selected" : ""}" data-act="daily">Daily Wear <span class="kbd">2</span></button>
+              <button class="btn-action btn-weekend ${dec === "weekend" ? "selected" : ""}" data-act="weekend">Weekend <span class="kbd">3</span></button>
+            </div>
+            <div class="focus-nav">
+              <button id="prevBtn">&larr; Prev <span class="kbd">Z</span></button>
+              <span>${focusIndex + 1} / ${list.length}</span>
+              <button id="nextBtn">Skip &rarr;</button>
+            </div>
+          </div>
+        `;
+        app.querySelectorAll("[data-act]").forEach(btn => {
+          btn.onclick = () => {
+            const act = btn.dataset.act;
+            setDecision(p.global_index, act);
+            if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
+          };
+        });
+        document.getElementById("prevBtn").onclick = () => { if (focusIndex > 0) { focusIndex--; render(); } };
+        document.getElementById("nextBtn").onclick = () => { if (focusIndex < list.length - 1) { focusIndex++; render(); } };
+      } else {
+        app.innerHTML = `<div class="grid">${list.map(p => {
+          const dec = decisions[String(p.global_index)]?.decision || "";
+          return `
+            <div class="card ${dec ? "status-" + dec : ""}" data-id="${p.global_index}">
+              <div class="card-top">
+                <span>#${p.global_index}</span>
+                <span>P${p.page} &middot; R${p.row}C${p.col}</span>
+              </div>
+              <img src="./${p.card_file}" loading="lazy" decoding="async" alt="${p.brand}" />
+              <div class="card-actions">
+                <button class="btn-reject ${dec === "reject" ? "selected" : ""}" data-act="reject">Reject</button>
+                <button class="btn-daily ${dec === "daily" ? "selected" : ""}" data-act="daily">Daily</button>
+                <button class="btn-weekend ${dec === "weekend" ? "selected" : ""}" data-act="weekend">Weekend</button>
+              </div>
+            </div>
+          `;
+        }).join("")}</div>`;
+        app.querySelectorAll(".card").forEach(card => {
+          const id = Number(card.dataset.id);
+          card.querySelectorAll("[data-act]").forEach(btn => {
+            btn.onclick = () => setDecision(id, btn.dataset.act);
+          });
+        });
+      }
+    }
+
+    document.addEventListener("keydown", e => {
+      if (mode !== "focus" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      const list = getFiltered();
+      if (!list.length) return;
+      const p = list[Math.min(focusIndex, list.length - 1)];
+      if (e.key === "1" || e.key.toLowerCase() === "r") {
+        setDecision(p.global_index, "reject");
+        if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
+      } else if (e.key === "2" || e.key.toLowerCase() === "d") {
+        setDecision(p.global_index, "daily");
+        if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
+      } else if (e.key === "3" || e.key.toLowerCase() === "w") {
+        setDecision(p.global_index, "weekend");
+        if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
+      } else if (e.key === "ArrowRight" || e.key === " ") {
+        e.preventDefault();
+        if (focusIndex < list.length - 1) { focusIndex++; render(); }
+      } else if (e.key === "ArrowLeft" || e.key.toLowerCase() === "z") {
+        if (focusIndex > 0) { focusIndex--; render(); }
+      }
+    });
+
+    [brandFilter, pageFilter, priceFilter].forEach(el => el.onchange = () => { focusIndex = 0; render(); });
+    searchInput.oninput = () => { focusIndex = 0; render(); };
+    modeToggle.onclick = () => { mode = mode === "focus" ? "grid" : "focus"; render(); };
+
+    exportCsvBtn.onclick = () => {
+      const headers = ["global_index", "page", "page_position", "row", "col", "brand", "title", "price", "original_price", "discount", "rating", "rating_count", "decision", "updated_at", "card_file"];
+      const rows = products.map(p => {
+        const d = decisions[String(p.global_index)] || {};
+        return [
+          p.global_index, p.page, p.page_position, p.row, p.col,
+          `"${(p.brand || "").replace(/"/g, '""')}"`,
+          `"${(p.title || "").replace(/"/g, '""')}"`,
+          p.price, p.original_price, p.discount, p.rating ?? "", p.rating_count,
+          d.decision || "", d.updated_at || "", p.card_file
+        ].join(",");
+      });
+      const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "shoe_decisions.csv";
+      a.click();
+    };
+
+    exportJsonBtn.onclick = () => {
+      const blob = new Blob([JSON.stringify(decisions, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "decisions.json";
+      a.click();
+    };
+
+    importJsonBtn.onclick = () => importFile.click();
+    importFile.onchange = async () => {
+      const file = importFile.files[0];
+      if (!file) return;
+      const incoming = JSON.parse(await file.text());
+      for (const [k, v] of Object.entries(incoming)) {
+        if (!decisions[k] || (v.updated_at && (!decisions[k].updated_at || v.updated_at > decisions[k].updated_at))) {
+          decisions[k] = v;
+        }
+      }
+      saveLocal();
+      render();
+      saveStatus.textContent = "Imported & merged!";
+    };
+
+    init();
+  </script>
+</body>
+</html>
