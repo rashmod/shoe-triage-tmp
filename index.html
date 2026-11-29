@@ -549,14 +549,28 @@
       const file = importFile.files[0];
       if (!file) return;
       const incoming = JSON.parse(await file.text());
+      const merged = [];
       for (const [k, v] of Object.entries(incoming)) {
         if (!decisions[k] || (v.updated_at && (!decisions[k].updated_at || v.updated_at > decisions[k].updated_at))) {
           decisions[k] = v;
+          merged.push([k, v]);
         }
       }
       saveLocal();
       render();
-      saveStatus.textContent = "Imported & merged!";
+      if (hasServerApi && merged.length) {
+        saveStatus.textContent = "Syncing to Mac...";
+        for (const [k, v] of merged) {
+          await fetch("./api/decisions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ global_index: Number(k), decision: v.decision, updated_at: v.updated_at || "" })
+          });
+        }
+        saveStatus.textContent = "Synced to Mac";
+      } else {
+        saveStatus.textContent = "Imported & merged!";
+      }
     };
 
     init();
