@@ -295,6 +295,7 @@
         <option value="5500-99999">₹5,500+</option>
       </select>
       <input type="search" id="searchInput" placeholder="Search title..." />
+      <button id="randomBtn">Random</button>
       <button id="modeToggle" class="primary">Grid View</button>
       <button id="exportCsvBtn">Export CSV</button>
       <button id="exportJsonBtn">Export JSON</button>
@@ -323,6 +324,7 @@
     const pageFilter = document.getElementById("pageFilter");
     const priceFilter = document.getElementById("priceFilter");
     const searchInput = document.getElementById("searchInput");
+    const randomBtn = document.getElementById("randomBtn");
     const modeToggle = document.getElementById("modeToggle");
     const exportCsvBtn = document.getElementById("exportCsvBtn");
     const exportJsonBtn = document.getElementById("exportJsonBtn");
@@ -519,6 +521,23 @@
       }
     }
 
+    function goRandom(list) {
+      if (!list.length) return;
+      if (pinnedId === null && list[focusIndex]) pushHistory(list[focusIndex].global_index);
+      pinnedId = null;
+      if (list.length === 1) {
+        focusIndex = 0;
+      } else {
+        let nextIdx = focusIndex;
+        while (nextIdx === focusIndex) {
+          nextIdx = Math.floor(Math.random() * list.length);
+        }
+        focusIndex = nextIdx;
+      }
+      if (mode !== "focus") mode = "focus";
+      render();
+    }
+
     function markShoe(p, act, list) {
       const wasPinned = pinnedId !== null;
       pushHistory(p.global_index);
@@ -630,11 +649,14 @@
         pinnedId = null; focusIndex = 0; render();
       } else if (e.key === "G") {
         pinnedId = null; focusIndex = Math.max(0, list.length - 1); render();
+      } else if (k === "r") {
+        goRandom(list);
       }
     });
 
     [brandFilter, pageFilter, priceFilter].forEach(el => el.onchange = () => { focusIndex = 0; render(); });
     searchInput.oninput = () => { focusIndex = 0; render(); };
+    randomBtn.onclick = () => goRandom(getFiltered());
     modeToggle.onclick = () => { mode = mode === "focus" ? "grid" : "focus"; render(); };
 
     exportCsvBtn.onclick = () => {
