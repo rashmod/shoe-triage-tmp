@@ -435,14 +435,14 @@
             </div>
             <img class="focus-img" src="./${p.card_file}" alt="${p.brand} ${p.title}" />
             <div class="focus-actions">
-              <button class="btn-action btn-reject ${dec === "reject" ? "selected" : ""}" data-act="reject">Reject <span class="kbd">1</span></button>
-              <button class="btn-action btn-daily ${dec === "daily" ? "selected" : ""}" data-act="daily">Daily Wear <span class="kbd">2</span></button>
-              <button class="btn-action btn-weekend ${dec === "weekend" ? "selected" : ""}" data-act="weekend">Weekend <span class="kbd">3</span></button>
+              <button class="btn-action btn-reject ${dec === "reject" ? "selected" : ""}" data-act="reject">Reject <span class="kbd">X</span></button>
+              <button class="btn-action btn-daily ${dec === "daily" ? "selected" : ""}" data-act="daily">Daily Wear <span class="kbd">D</span></button>
+              <button class="btn-action btn-weekend ${dec === "weekend" ? "selected" : ""}" data-act="weekend">Weekend <span class="kbd">W</span></button>
             </div>
             <div class="focus-nav">
-              <button id="prevBtn">&larr; Prev <span class="kbd">Z</span></button>
-              <span>${focusIndex + 1} / ${list.length}</span>
-              <button id="nextBtn">Skip &rarr;</button>
+              <button id="prevBtn">&larr; Prev <span class="kbd">H</span></button>
+              <span>${focusIndex + 1} / ${list.length} &middot; <span class="kbd">U</span> Undo</span>
+              <button id="nextBtn">Skip <span class="kbd">L</span> &rarr;</button>
             </div>
           </div>
         `;
@@ -484,23 +484,32 @@
 
     document.addEventListener("keydown", e => {
       if (mode !== "focus" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const list = getFiltered();
       if (!list.length) return;
       const p = list[Math.min(focusIndex, list.length - 1)];
-      if (e.key === "1" || e.key.toLowerCase() === "r") {
+      const k = e.key.toLowerCase();
+      if (k === "x" || e.key === "1") {
         setDecision(p.global_index, "reject");
         if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
-      } else if (e.key === "2" || e.key.toLowerCase() === "d") {
+      } else if (k === "d" || e.key === "2") {
         setDecision(p.global_index, "daily");
         if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
-      } else if (e.key === "3" || e.key.toLowerCase() === "w") {
+      } else if (k === "w" || e.key === "3") {
         setDecision(p.global_index, "weekend");
         if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
-      } else if (e.key === "ArrowRight" || e.key === " ") {
+      } else if (k === "u") {
+        const cur = decisions[String(p.global_index)]?.decision;
+        if (cur) setDecision(p.global_index, cur);
+      } else if (k === "l" || k === "j" || e.key === "ArrowRight" || e.key === " ") {
         e.preventDefault();
         if (focusIndex < list.length - 1) { focusIndex++; render(); }
-      } else if (e.key === "ArrowLeft" || e.key.toLowerCase() === "z") {
+      } else if (k === "h" || k === "k" || e.key === "ArrowLeft") {
         if (focusIndex > 0) { focusIndex--; render(); }
+      } else if (e.key === "g") {
+        focusIndex = 0; render();
+      } else if (e.key === "G") {
+        focusIndex = list.length - 1; render();
       }
     });
 
