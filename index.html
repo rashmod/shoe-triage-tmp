@@ -309,14 +309,24 @@
 
   <script>
     const LS_KEY = "shoe_triage_decisions_v1";
+    const HIST_KEY = "shoe_triage_history_v1";
     let products = [];
     let decisions = {};
     let hasServerApi = false;
     let mode = "focus";
     let statusFilter = "unmarked";
     let focusIndex = 0;
-    let historyStack = [];
+    let historyStack = loadHistory();
     let pinnedId = null;
+    let recentFallbackIdx = 0;
+
+    function loadHistory() {
+      try { return JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); }
+      catch { return []; }
+    }
+    function saveHistory() {
+      try { localStorage.setItem(HIST_KEY, JSON.stringify(historyStack.slice(-200))); } catch {}
+    }
 
     const app = document.getElementById("app");
     const statsBar = document.getElementById("statsBar");
@@ -485,12 +495,15 @@
       if (historyStack[historyStack.length - 1] !== id) {
         historyStack.push(id);
         if (historyStack.length > 200) historyStack.shift();
+        saveHistory();
       }
+      recentFallbackIdx = 0;
     }
 
     function goPrev(list) {
       if (historyStack.length > 0) {
         const prevId = historyStack.pop();
+        saveHistory();
         const idxInList = list.findIndex(item => item.global_index === prevId);
         if (idxInList !== -1) {
           pinnedId = null;
@@ -501,14 +514,24 @@
         render();
         return;
       }
-      if (focusIndex > 0) {
-        pinnedId = null;
+      if (focusIndex > 0 && pinnedId === null) {
         focusIndex--;
+        render();
+        return;
+      }
+      // Fallback: walk backwards through most recently marked shoes by updated_at
+      const recentMarked = Object.entries(decisions)
+        .filter(([, v]) => v && v.decision)
+        .sort((a, b) => (b[1].updated_at || "").localeCompare(a[1].updated_at || ""))
+        .map(([k]) => Number(k));
+      if (recentFallbackIdx < recentMarked.length) {
+        pinnedId = recentMarked[recentFallbackIdx++];
         render();
       }
     }
 
     function goNext(list) {
+      recentFallbackIdx = 0;
       if (pinnedId !== null) {
         pinnedId = null;
         render();
