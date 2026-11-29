@@ -28,6 +28,12 @@
       color: var(--text);
       line-height: 1.4;
     }
+    body.focus-mode {
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
 
     header {
       position: sticky;
@@ -35,12 +41,13 @@
       z-index: 20;
       background: var(--surface);
       border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
+      padding: 8px 14px;
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
       justify-content: space-between;
+      flex-shrink: 0;
     }
 
     .stats {
@@ -93,19 +100,59 @@
 
     main {
       max-width: 1360px;
+      width: 100%;
       margin: 0 auto;
       padding: 14px;
     }
+    body.focus-mode main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 16px;
+    }
 
     .focus-wrap {
-      max-width: 520px;
-      margin: 6px auto;
+      width: 100%;
+      max-width: 860px;
+      height: 100%;
+      max-height: 100%;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 16px;
+      padding: 14px 18px;
       box-shadow: 0 4px 20px rgba(0,0,0,0.04);
-      text-align: center;
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(260px, 0.9fr);
+      gap: 20px;
+      align-items: center;
+    }
+
+    .focus-img-wrap {
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .focus-img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+
+    .focus-side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
     }
 
     .focus-meta {
@@ -114,32 +161,24 @@
       align-items: center;
       font-size: 13px;
       color: var(--muted);
-      margin-bottom: 10px;
-    }
-
-    .focus-img {
-      width: 100%;
-      max-width: 360px;
-      height: auto;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #fff;
     }
 
     .focus-actions {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .btn-action {
-      padding: 12px 8px;
+      padding: 14px 12px;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: 15px;
       font-weight: 700;
       border: 2px solid var(--border);
       transition: transform 0.08s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
     .btn-action:active { transform: scale(0.97); }
     .btn-reject { color: var(--reject); border-color: #fecaca; background: var(--reject-bg); }
@@ -153,10 +192,30 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-top: 12px;
       font-size: 12px;
       color: var(--muted);
       gap: 8px;
+    }
+
+    @media (max-width: 720px) {
+      .focus-wrap {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(0, 1fr) auto;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      .focus-side { gap: 8px; }
+      .focus-actions {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .btn-action {
+        padding: 10px 6px;
+        font-size: 13px;
+        justify-content: center;
+        gap: 4px;
+      }
     }
 
     .grid {
@@ -415,6 +474,7 @@
     function render() {
       renderStats();
       const list = getFiltered();
+      document.body.classList.toggle("focus-mode", mode === "focus" && list.length > 0);
       modeToggle.textContent = mode === "focus" ? "Grid View" : "Focus View";
 
       if (list.length === 0) {
@@ -429,20 +489,24 @@
         const dec = decisions[String(p.global_index)]?.decision || "";
         app.innerHTML = `
           <div class="focus-wrap">
-            <div class="focus-meta">
-              <span>#${p.global_index} &middot; Page ${p.page} (R${p.row} C${p.col})</span>
-              <span>${focusIndex + 1} of ${list.length}</span>
+            <div class="focus-img-wrap">
+              <img class="focus-img" src="./${p.card_file}" alt="${p.brand} ${p.title}" />
             </div>
-            <img class="focus-img" src="./${p.card_file}" alt="${p.brand} ${p.title}" />
-            <div class="focus-actions">
-              <button class="btn-action btn-reject ${dec === "reject" ? "selected" : ""}" data-act="reject">Reject <span class="kbd">H</span></button>
-              <button class="btn-action btn-daily ${dec === "daily" ? "selected" : ""}" data-act="daily">Daily Wear <span class="kbd">J</span></button>
-              <button class="btn-action btn-weekend ${dec === "weekend" ? "selected" : ""}" data-act="weekend">Weekend <span class="kbd">K</span></button>
-            </div>
-            <div class="focus-nav">
-              <button id="prevBtn">&larr; Prev <span class="kbd">A</span></button>
-              <span>${focusIndex + 1} / ${list.length} &middot; <span class="kbd">L</span> Undo</span>
-              <button id="nextBtn">Skip <span class="kbd">D</span> &rarr;</button>
+            <div class="focus-side">
+              <div class="focus-meta">
+                <span>#${p.global_index} &middot; Page ${p.page} (R${p.row} C${p.col})</span>
+                <span>${focusIndex + 1} of ${list.length}</span>
+              </div>
+              <div class="focus-actions">
+                <button class="btn-action btn-reject ${dec === "reject" ? "selected" : ""}" data-act="reject"><span>Reject</span> <span class="kbd">H</span></button>
+                <button class="btn-action btn-daily ${dec === "daily" ? "selected" : ""}" data-act="daily"><span>Daily Wear</span> <span class="kbd">J</span></button>
+                <button class="btn-action btn-weekend ${dec === "weekend" ? "selected" : ""}" data-act="weekend"><span>Weekend</span> <span class="kbd">K</span></button>
+              </div>
+              <div class="focus-nav">
+                <button id="prevBtn">&larr; Prev <span class="kbd">A</span></button>
+                <span><span class="kbd">L</span> Undo</span>
+                <button id="nextBtn">Skip <span class="kbd">D</span> &rarr;</button>
+              </div>
             </div>
           </div>
         `;
