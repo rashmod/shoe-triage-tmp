@@ -314,6 +314,8 @@
     let mode = "focus";
     let statusFilter = "unmarked";
     let focusIndex = 0;
+    let historyStack = [];
+    let pinnedId = null;
 
     const app = document.getElementById("app");
     const statsBar = document.getElementById("statsBar");
@@ -401,7 +403,8 @@
       return products.filter(p => {
         const dec = decisions[String(p.global_index)]?.decision || "";
         if (statusFilter === "unmarked" && dec !== "") return false;
-        if (statusFilter !== "all" && statusFilter !== "unmarked" && dec !== statusFilter) return false;
+        if (statusFilter === "marked" && dec === "") return false;
+        if (statusFilter !== "all" && statusFilter !== "unmarked" && statusFilter !== "marked" && dec !== statusFilter) return false;
         if (b && p.brand !== b) return false;
         if (pg && String(p.page) !== pg) return false;
         if (pr) {
@@ -446,14 +449,18 @@
     }
 
     function renderStats() {
-      const counts = { all: products.length, unmarked: 0, daily: 0, weekend: 0, reject: 0 };
+      const counts = { all: products.length, unmarked: 0, marked: 0, daily: 0, weekend: 0, reject: 0 };
       for (const p of products) {
         const d = decisions[String(p.global_index)]?.decision;
         if (!d) counts.unmarked++;
-        else counts[d]++;
+        else {
+          counts.marked++;
+          counts[d]++;
+        }
       }
       const items = [
         { key: "unmarked", label: `Unmarked: ${counts.unmarked}`, cls: "" },
+        { key: "marked", label: `Marked: ${counts.marked}`, cls: "" },
         { key: "daily", label: `Daily: ${counts.daily}`, cls: "daily" },
         { key: "weekend", label: `Weekend: ${counts.weekend}`, cls: "weekend" },
         { key: "reject", label: `Rejected: ${counts.reject}`, cls: "reject" },
@@ -466,27 +473,82 @@
         el.onclick = () => {
           statusFilter = el.dataset.status;
           focusIndex = 0;
+          pinnedId = null;
           render();
         };
       });
     }
 
+    function pushHistory(id) {
+      if (historyStack[historyStack.length - 1] !== id) {
+        historyStack.push(id);
+        if (historyStack.length > 200) historyStack.shift();
+      }
+    }
+
+    function goPrev(list) {
+      if (historyStack.length > 0) {
+        const prevId = historyStack.pop();
+        const idxInList = list.findIndex(item => item.global_index === prevId);
+        if (idxInList !== -1) {
+          pinnedId = null;
+          focusIndex = idxInList;
+        } else {
+          pinnedId = prevId;
+        }
+        render();
+        return;
+      }
+      if (focusIndex > 0) {
+        pinnedId = null;
+        focusIndex--;
+        render();
+      }
+    }
+
+    function goNext(list) {
+      if (pinnedId !== null) {
+        pinnedId = null;
+        render();
+        return;
+      }
+      if (focusIndex < list.length - 1) {
+        if (list[focusIndex]) pushHistory(list[focusIndex].global_index);
+        focusIndex++;
+        render();
+      }
+    }
+
+    function markShoe(p, act, list) {
+      const wasPinned = pinnedId !== null;
+      pushHistory(p.global_index);
+      pinnedId = null;
+      setDecision(p.global_index, act);
+      if (!wasPinned && statusFilter !== "unmarked" && focusIndex < list.length - 1) {
+        focusIndex++;
+        render();
+      }
+    }
+
     function render() {
       renderStats();
       const list = getFiltered();
-      document.body.classList.toggle("focus-mode", mode === "focus" && list.length > 0);
+      const pinnedProduct = pinnedId !== null ? products.find(x => x.global_index === pinnedId) : null;
+      const hasFocusItem = mode === "focus" && (pinnedProduct || list.length > 0);
+      document.body.classList.toggle("focus-mode", Boolean(hasFocusItem));
       modeToggle.textContent = mode === "focus" ? "Grid View" : "Focus View";
 
-      if (list.length === 0) {
+      if (!pinnedProduct && list.length === 0) {
         app.innerHTML = `<div class="empty"><h2>No shoes match this filter</h2><p>Try switching to <b>All</b> or clearing a filter.</p></div>`;
         return;
       }
 
       if (mode === "focus") {
-        if (focusIndex >= list.length) focusIndex = list.length - 1;
+        if (focusIndex >= list.length) focusIndex = Math.max(0, list.length - 1);
         if (focusIndex < 0) focusIndex = 0;
-        const p = list[focusIndex];
+        const p = pinnedProduct || list[focusIndex];
         const dec = decisions[String(p.global_index)]?.decision || "";
+        const posLabel = pinnedProduct ? "Reviewing previous" : `${focusIndex + 1} of ${list.length}`;
         app.innerHTML = `
           <div class="focus-wrap">
             <div class="focus-img-wrap">
@@ -495,7 +557,7 @@
             <div class="focus-side">
               <div class="focus-meta">
                 <span>#${p.global_index} &middot; Page ${p.page} (R${p.row} C${p.col})</span>
-                <span>${focusIndex + 1} of ${list.length}</span>
+                <span>${posLabel}</span>
               </div>
               <div class="focus-actions">
                 <button class="btn-action btn-reject ${dec === "reject" ? "selected" : ""}" data-act="reject"><span>Reject</span> <span class="kbd">H</span></button>
@@ -511,14 +573,10 @@
           </div>
         `;
         app.querySelectorAll("[data-act]").forEach(btn => {
-          btn.onclick = () => {
-            const act = btn.dataset.act;
-            setDecision(p.global_index, act);
-            if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
-          };
+          btn.onclick = () => markShoe(p, btn.dataset.act, list);
         });
-        document.getElementById("prevBtn").onclick = () => { if (focusIndex > 0) { focusIndex--; render(); } };
-        document.getElementById("nextBtn").onclick = () => { if (focusIndex < list.length - 1) { focusIndex++; render(); } };
+        document.getElementById("prevBtn").onclick = () => goPrev(list);
+        document.getElementById("nextBtn").onclick = () => goNext(list);
       } else {
         app.innerHTML = `<div class="grid">${list.map(p => {
           const dec = decisions[String(p.global_index)]?.decision || "";
@@ -550,30 +608,28 @@
       if (mode !== "focus" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const list = getFiltered();
-      if (!list.length) return;
-      const p = list[Math.min(focusIndex, list.length - 1)];
+      const pinnedProduct = pinnedId !== null ? products.find(x => x.global_index === pinnedId) : null;
+      if (!pinnedProduct && !list.length) return;
+      const p = pinnedProduct || list[Math.min(focusIndex, list.length - 1)];
       const k = e.key.toLowerCase();
       if (k === "h" || e.key === "1") {
-        setDecision(p.global_index, "reject");
-        if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
+        markShoe(p, "reject", list);
       } else if (k === "j" || e.key === "2") {
-        setDecision(p.global_index, "daily");
-        if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
+        markShoe(p, "daily", list);
       } else if (k === "k" || e.key === "3") {
-        setDecision(p.global_index, "weekend");
-        if (statusFilter !== "unmarked" && focusIndex < list.length - 1) focusIndex++;
+        markShoe(p, "weekend", list);
       } else if (k === "l" || k === "u") {
         const cur = decisions[String(p.global_index)]?.decision;
         if (cur) setDecision(p.global_index, cur);
       } else if (k === "d" || k === "f" || e.key === "ArrowRight" || e.key === " ") {
         e.preventDefault();
-        if (focusIndex < list.length - 1) { focusIndex++; render(); }
+        goNext(list);
       } else if (k === "a" || k === "s" || e.key === "ArrowLeft") {
-        if (focusIndex > 0) { focusIndex--; render(); }
+        goPrev(list);
       } else if (e.key === "g") {
-        focusIndex = 0; render();
+        pinnedId = null; focusIndex = 0; render();
       } else if (e.key === "G") {
-        focusIndex = list.length - 1; render();
+        pinnedId = null; focusIndex = Math.max(0, list.length - 1); render();
       }
     });
 
